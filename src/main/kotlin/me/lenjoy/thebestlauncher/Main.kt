@@ -25,6 +25,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
+import java.util.Collections.addAll
 import java.util.UUID
 import java.util.jar.JarFile
 import kotlin.collections.forEach
@@ -45,7 +46,8 @@ fun getOperatingSystem(): String = System.getProperty("os.name").let {
 
 fun getOSArchitecture(legacy: Boolean = false): String = System.getProperty("os.arch").let {
 	when {
-		listOf("amd64", "x86_64", "aarch64").contains(it) -> if (legacy) "64" else "x64"
+		listOf("amd64", "x86_64").contains(it) -> if (legacy) "64" else "x64"
+		it == "aarch64" -> if (legacy) "64" else "arm64"
 		else -> if (legacy) "32" else "x86"
 	}
 }
@@ -68,6 +70,7 @@ const val FABRIC_LOADER_URL_BASE: String = "https://meta.fabricmc.net/v2/version
 const val FABRIC_MAVEN_URL_BASE: String = "https://maven.fabricmc.net"
 
 const val FORGE_VERSIONS_URL: String = "https://meta.prismlauncher.org/v1/net.minecraftforge"
+val FORGE_INSTALLER_DIR = File(RUN_DIR, "forgeinstaller")
 
 val LEGACY_JVM_ARGS = listOf(
 	$$"-Djava.library.path=${natives_directory}",
@@ -111,6 +114,7 @@ var PROCESS: Process? = null
 suspend fun main() {
 	//Application.launch(App::class.java)
 
+	println("Running $MC_OS $MC_OS_VERSION $MC_OS_ARCH")
 	println("Getting Minecraft version list...")
 
 	val response1: JsonObject = httpRequestJson(VERSIONS_URL, JsonObject::class.java)
@@ -118,7 +122,9 @@ suspend fun main() {
 
 	println("Found ${versions.size} versions!")
 
+	// ----------------------------------------------------------
 	// Select game version
+	// ----------------------------------------------------------
 
 	print("Select a version: ")
 	val input = readln()
@@ -134,7 +140,42 @@ suspend fun main() {
 	println("Getting version data for ${MC_VERSION!!.id}...")
 	MC_VERSION_DATA = httpRequestJson(MC_VERSION!!.url, VersionData::class.java)
 
+	// ----------------------------------------------------------
+	// 2. Download libraries
+	// ----------------------------------------------------------
+
+	val jvmArguments = mutableListOf<String>()
+	var rawArgumentList = MC_VERSION_DATA!!.arguments?.game ?: MC_VERSION_DATA!!.minecraftArguments!!.split(' ')
+	val libraryPaths = mutableListOf<String>()
+	val downloadSemaphore = Semaphore(10) // Allow up to 10 concurrent downloads
+
+	println("\nDownloading libraries...")
+	val nativesList = mutableListOf<File>()
+
+	withContext(Dispatchers.IO) {
+		val downloadJobs = MC_VERSION_DATA!!.libraries.map libraries@{ library ->
+			async {
+				downloadSemaphore.withPermit {
+					if (checkIfCanDownload(library, nativesList) && library.downloads.artifact != null) {
+						val path = File(LIBRARIES_DIR, library.downloads.artifact.path).absolutePath
+
+						downloadLibrary(library.name, library.downloads.artifact.path, URI.create(library.downloads.artifact.url).toURL())
+						if (!libraryPaths.contains(path)) {
+							println("Adding ${library.name} to classpath...")
+							libraryPaths.add(path)
+						}
+					} else
+						println("Skipping ${library.name}...")
+				}
+			}
+		}
+
+		downloadJobs.awaitAll()
+	}
+
+	// ----------------------------------------------------------
 	// Select mod loader
+	// ----------------------------------------------------------
 
 	print("Select a mod loader (fabric, forge, Enter for none): ")
 	MC_MOD_LOADER = readln().lowercase()
@@ -143,10 +184,6 @@ suspend fun main() {
 		println("Not a valid mod loader!")
 		return
 	}
-
-	var rawArgumentList = MC_VERSION_DATA!!.arguments?.game ?: MC_VERSION_DATA!!.minecraftArguments!!.split(' ')
-	val libraryPaths = mutableListOf<String>()
-	val downloadSemaphore = Semaphore(10) // Allow up to 10 concurrent downloads
 
 	when (MC_MOD_LOADER) {
 		"fabric" -> {
@@ -193,25 +230,35 @@ suspend fun main() {
 				return
 			}
 
+			var installerPath: String? = null
+
 			//println(GSON.toJson(forgeVersion))
+
 			withContext(Dispatchers.IO) {
 				val dependencies = forgeVersion.libraries.toMutableSet().apply { addAll(forgeVersion.mavenFiles) }
+				val libraryPathsCopy = libraryPaths.toList()
+
 				val downloadJobs = dependencies.map libraries@{ library ->
 					async {
 						downloadSemaphore.withPermit {
-							val path = library.downloads.artifact.path ?: library.name.split(':').let {
-								val pkg = it[0]
-								val name = it[1]
-								val version = it[2]
-								"$pkg/$name/$version/${name}-${version}.jar"
-							}
-							downloadLibrary(library.name, path, URI.create(library.downloads.artifact.url).toURL())
+							val split = library.name.split(':')
+							val _pkg = split[0].replace('.', '/')
+							val _name = split[1]
+							val _version = split[2]
+							val _classifier = if (split.size > 3) split[3] else null
 
+							val path = library.downloads.artifact.path ?: if (_classifier != null) "$_pkg/$_name/$_version/$_name-$_version-$_classifier.jar" else "$_pkg/$_name/$_version/$_name-$_version.jar"
 							val absPath = File(LIBRARIES_DIR, path).absolutePath
-							if (!libraryPaths.contains(absPath)) {
+							val _pkgPath = _pkg.replace('/', File.separatorChar)
+
+							downloadLibrary(library.name, path, URI.create(library.downloads.artifact.url).toURL())
+							if (!libraryPaths.contains(absPath)/* && !libraryPathsCopy.any { it.contains("${File.separator}${_pkgPath}${File.separator}$_name${File.separator}") }*/) {
 								println("Adding ${library.name} to classpath...")
 								libraryPaths.add(absPath)
 							}
+
+							if (_pkg == "net/minecraftforge" && _name == "forge" && _classifier == "installer")
+								installerPath = absPath
 						}
 					}
 				}
@@ -221,11 +268,16 @@ suspend fun main() {
 
 			MC_MAIN_CLASS = forgeVersion.mainClass
 			rawArgumentList = forgeVersion.minecraftArguments.split(' ')
-			println(libraryPaths)
+
+			jvmArguments.add("-Dforgewrapper.librariesDir=${LIBRARIES_DIR.absolutePath}")
+			jvmArguments.add("-Dforgewrapper.installer=$installerPath")
+			jvmArguments.add("-Dforgewrapper.minecraft=${File(VERSIONS_DIR, "${MC_VERSION!!.id}.jar").absolutePath}")
 		}
 	}
 
+	// ----------------------------------------------------------
 	// 1. Download the client
+	// ----------------------------------------------------------
 
 	val clientUrl = URI.create(MC_VERSION_DATA!!.downloads.client.url).toURL()
 	val clientFile = File(VERSIONS_DIR, "${MC_VERSION!!.id}.jar")
@@ -239,33 +291,9 @@ suspend fun main() {
 		println("\nDownloaded ${clientFile.name}")
 	}
 
-	// 2. Download libraries
-
-	println("\nDownloading libraries...")
-	val nativesList = mutableListOf<File>()
-
-	withContext(Dispatchers.IO) {
-		val downloadJobs = MC_VERSION_DATA!!.libraries.map libraries@{ library ->
-			async {
-				downloadSemaphore.withPermit {
-					if (checkIfCanDownload(library, nativesList) && library.downloads.artifact != null) {
-						val path = File(LIBRARIES_DIR, library.downloads.artifact.path).absolutePath
-
-						downloadLibrary(library.name, library.downloads.artifact.path, URI.create(library.downloads.artifact.url).toURL())
-						if (!libraryPaths.contains(path)) {
-							println("Adding ${library.name} to classpath...")
-							libraryPaths.add(path)
-						}
-					} else
-						println("Skipping ${library.name}...")
-				}
-			}
-		}
-
-		downloadJobs.awaitAll()
-	}
-
+	// ----------------------------------------------------------
 	// 3. Download assets
+	// ----------------------------------------------------------
 
 	println("\nDownloading assets...")
 	val assetsResponse = httpRequestJson(URI.create(MC_VERSION_DATA!!.assetIndex.url).toURL(), JsonObject::class.java)
@@ -297,7 +325,9 @@ suspend fun main() {
 		downloadJobs.awaitAll()
 	}
 
+	// ----------------------------------------------------------
 	// 4. Download logging configuration file
+	// ----------------------------------------------------------
 
 	val logFile = File(LOG_FILES_DIR, MC_VERSION_DATA!!.logging.client.file.id)
 	val logArgument = MC_VERSION_DATA!!.logging.client.argument
@@ -307,7 +337,9 @@ suspend fun main() {
 		logFile.writeBytes(URI.create(MC_VERSION_DATA!!.logging.client.file.url).toURL().openStream().use { it.readBytes() })
 	}
 
+	// ----------------------------------------------------------
 	// 5. Authenticate the user
+	// ----------------------------------------------------------
 
 	println("\nAuthenticating the user...")
 	val profileFile = File("run/profile.json")
@@ -335,7 +367,9 @@ suspend fun main() {
 	println("Authenticated with username ${MC_PROFILE!!.mcProfile.name}!")
 	//println("Access token: " + session.mcProfile.mcToken.accessToken)
 
+	// ----------------------------------------------------------
 	// 6. Extract natives to natives folder
+	// ----------------------------------------------------------
 
 	println("\nExtracting natives...")
 	NATIVES_DIR.mkdirs()
@@ -358,7 +392,9 @@ suspend fun main() {
 		}
 	}
 
+	// ----------------------------------------------------------
 	// 7. Read settings
+	// ----------------------------------------------------------
 
 	println("\nFetching settings...")
 	if (!FEATURES_FILE.exists())
@@ -367,13 +403,15 @@ suspend fun main() {
 	MC_FEATURES = GSON.fromJson(FEATURES_FILE.bufferedReader(), Features::class.java)
 	println("Settings: $MC_FEATURES")
 
+	// ----------------------------------------------------------
 	// 8. Launch the game
+	// ----------------------------------------------------------
 
 	CLASSPATH = clientFile.absolutePath +
 			File.pathSeparator + libraryPaths.joinToString(File.pathSeparator) +
 			File.pathSeparator + nativesList.joinToString(File.pathSeparator) { it.absolutePath }
 
-	val jvmArguments = processArguments(MC_VERSION_DATA!!.arguments?.jvm ?: LEGACY_JVM_ARGS)
+	jvmArguments.addAll(processArguments(MC_VERSION_DATA!!.arguments?.jvm ?: LEGACY_JVM_ARGS))
 	val gameArguments = processArguments(rawArgumentList)
 
 	println("\nJVM arguments: $jvmArguments")
@@ -384,69 +422,26 @@ suspend fun main() {
 		MC_MAIN_CLASS = MC_VERSION_DATA!!.mainClass
 
 	// -- Windows:
-	// C:\Program Files\Java\jre-8.0-hotspot\bin\javaw.exe
-	// C:\Program Files\Java\jdk-17.0-hotspot\bin\javaw.exe
+	// C:\Program Files\Eclipse Adoptium\jre-8.0.472.8-hotspot\bin\javaw.exe
+	// C:\Program Files\Eclipse Adoptium\jdk-21.0.9.10-hotspot\bin\javaw.exe
 	// java
 	// -- Linux:
 	// /usr/lib/jvm/java-8-openjdk/jre/bin/java
-	val arguments: List<String> = mutableListOf("java").also {
+	val arguments: List<String> = mutableListOf("C:\\Program Files\\Eclipse Adoptium\\jdk-21.0.9.10-hotspot\\bin\\javaw.exe").also {
 		it.addAll(listOf(
 			"-Xms4G",
 			"-Xmx4G",
-			
-			"-XX:+UnlockExperimentalVMOptions",
-			"-XX:+UnlockDiagnosticVMOptions",
-			"-XX:+AlwaysActAsServerClassMachine",
-			"-XX:+AlwaysPreTouch",
-			"-XX:+DisableExplicitGC",
-			"-XX:NmethodSweepActivity=1",
-			"-XX:ReservedCodeCacheSize=400M",
-			"-XX:NonNMethodCodeHeapSize=12M",
-			"-XX:ProfiledCodeHeapSize=194M",
-			"-XX:NonProfiledCodeHeapSize=194M",
-			"-XX:-DontCompileHugeMethods",
-			"-XX:MaxNodeLimit=240000",
-			"-XX:NodeLimitFudgeFactor=8000",
-			"-XX:+UseVectorCmov",
-			"-XX:+PerfDisableSharedMem",
-			"-XX:+UseFastUnorderedTimeStamps",
-			/*"-XX:+UnlockExperimentalVMOptions",
-			"-XX:+UnlockDiagnosticVMOptions",
-			"-XX:+AlwaysActAsServerClassMachine",
-			"-XX:+ParallelRefProcEnabled",
-			"-XX:+DisableExplicitGC",
-			"-XX:+AlwaysPreTouch",
-			"-XX:+PerfDisableSharedMem",
-			"-XX:+AggressiveOpts",
-			"-XX:+UseFastAccessorMethods",
-			"-XX:MaxInlineLevel=15",
-			"-XX:MaxVectorSize=32",
-			"-XX:+UseCompressedOops",
-			"-XX:ThreadPriorityPolicy=1",
-			"-XX:+UseDynamicNumberOfGCThreads",
-			"-XX:NmethodSweepActivity=1",
-			"-XX:ReservedCodeCacheSize=350M",
-			"-XX:-DontCompileHugeMethods",
-			"-XX:MaxNodeLimit=240000",
-			"-XX:NodeLimitFudgeFactor=8000",
-			"-XX:+UseFPUForSpilling",*/
-			
-			"-XX:+UseG1GC",
-			"-XX:MaxGCPauseMillis=37",
-			"-XX:+PerfDisableSharedMem",
-			"-XX:G1HeapRegionSize=16M",
-			"-XX:G1NewSizePercent=23",
-			"-XX:G1ReservePercent=20",
-			"-XX:SurvivorRatio=32",
-			"-XX:G1MixedGCCountTarget=3",
-			"-XX:G1HeapWastePercent=20",
-			"-XX:InitiatingHeapOccupancyPercent=10",
-			"-XX:G1RSetUpdatingPauseTimePercent=0",
-			"-XX:MaxTenuringThreshold=1",
-			"-XX:G1SATBBufferEnqueueingThresholdPercent=30",
-			"-XX:G1ConcMarkStepDurationMillis=5.0",
-			"-XX:GCTimeRatio=99",
-			"-XX:AllocatePrefetchStyle=3"
+
+			// java 8
+			/*"-XX:+UseG1GC",*/
+
+			// java 21
+			"-XX:+UseZGC",
+			"-XX:+ZGenerational",
+
+			// java 25
+			/*"-XX:+UseZGC",
+			"-XX:+UseCompactObjectHeaders"*/
 		))
 		it.addAll(jvmArguments)
 		//it.add(replaceArguments(logArgument)) // output will look weird
@@ -490,16 +485,19 @@ fun downloadMavenDependency(maven: String, baseUrl: String, directory: File, nam
 	return file
 }
 
+val archPattern = Regex(".*-\\w+-(.*)$")
+
 fun checkIfCanDownload(library: VersionData.Library, nativesList: MutableList<File>): Boolean {
 	if (!library.isNative())
 		return true
 
 	if (library.rules != null) {
 		var allowed = false
+		val architecture = archPattern.find(library.name)?.groups[1]?.value ?: "x64"
 
 		library.rules.forEach {
 			if (it.os != null) {
-				if (it.os.name == MC_OS && (it.os.version == null || Regex(it.os.version).matches(MC_OS_VERSION))) {
+				if (it.os.name == MC_OS && architecture == MC_OS_ARCH && (it.os.version == null || Regex(it.os.version).matches(MC_OS_VERSION))) {
 					allowed = it.action == "allow"
 
 					if (allowed && library.natives == null) {
@@ -530,8 +528,8 @@ fun checkIfCanDownload(library: VersionData.Library, nativesList: MutableList<Fi
 	return true
 }
 
-fun downloadLibrary(name: String, path: String, url: URL, native: String = "") {
-	val libraryFile = File(LIBRARIES_DIR, path)
+fun downloadLibrary(name: String, path: String, url: URL, native: String = "", folder: File = LIBRARIES_DIR) {
+	val libraryFile = File(folder, path)
 	val suffix = if (native.isEmpty()) "" else "-$native"
 
 	if (!libraryFile.exists()) {
@@ -541,7 +539,7 @@ fun downloadLibrary(name: String, path: String, url: URL, native: String = "") {
 	}
 }
 
-fun processArguments(arguments: List<*>): List<String> =
+fun processArguments(arguments: List<*>): MutableList<String> =
 	mutableListOf<String>().also { list ->
 		arguments.forEach {
 			if (it is String)
