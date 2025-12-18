@@ -70,7 +70,6 @@ const val FABRIC_LOADER_URL_BASE: String = "https://meta.fabricmc.net/v2/version
 const val FABRIC_MAVEN_URL_BASE: String = "https://maven.fabricmc.net"
 
 const val FORGE_VERSIONS_URL: String = "https://meta.prismlauncher.org/v1/net.minecraftforge"
-val FORGE_INSTALLER_DIR = File(RUN_DIR, "forgeinstaller")
 
 val LEGACY_JVM_ARGS = listOf(
 	$$"-Djava.library.path=${natives_directory}",
