@@ -2,7 +2,7 @@ package me.lenjoy.thebestlauncher.model
 
 import com.google.gson.JsonObject
 
-data class VersionData(
+data class MinecraftVersionData(
 	val arguments: Arguments?,
 	val assetIndex: AssetIndex,
 	val downloads: Downloads,

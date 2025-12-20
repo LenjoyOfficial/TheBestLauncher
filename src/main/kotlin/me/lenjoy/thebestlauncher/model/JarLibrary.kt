@@ -6,6 +6,7 @@ data class JarLibrary(
 	val pkg: String,
 	val name: String,
 	val version: String,
+	var url: String?,
 	val classifier: String? = null,
 	private val path: String? = null,
 	val isNative: Boolean = false
@@ -21,8 +22,8 @@ data class JarLibrary(
 	fun isSame(other: JarLibrary) = pkg == other.pkg && name == other.name && classifier == other.classifier
 
 	companion object {
-		fun fromMavenFormat(maven: String, path: String? = null) = maven.split(':').let { JarLibrary(it[0], it[1], it[2], it.getOrNull(3), path) }
+		fun fromMavenFormat(maven: String, path: String? = null, url: String? = null) = maven.split(':').let { JarLibrary(it[0], it[1], it[2], url, it.getOrNull(3), path) }
 
-		fun nativeFromMavenFormat(maven: String, classifier: String, path: String) = maven.split(':').let { JarLibrary(it[0], it[1], it[2], classifier, path, true) }
+		fun nativeFromMavenFormat(maven: String, classifier: String, path: String, url: String? = null) = maven.split(':').let { JarLibrary(it[0], it[1], it[2], classifier, url, path, true) }
 	}
 }
