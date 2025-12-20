@@ -1,0 +1,77 @@
+package me.lenjoy.thebestlauncher.mod.forge
+
+import com.google.gson.JsonObject
+import me.lenjoy.thebestlauncher.GSON
+import me.lenjoy.thebestlauncher.LIBRARIES_DIR
+import me.lenjoy.thebestlauncher.MC_VERSION
+import me.lenjoy.thebestlauncher.httpRequestJson
+import me.lenjoy.thebestlauncher.model.CurrentSession
+import me.lenjoy.thebestlauncher.model.JarLibrary
+import me.lenjoy.thebestlauncher.model.ModLoader
+import java.net.URI
+
+class ForgeModLoader: ModLoader("forge") {
+
+	companion object {
+		private const val FORGE_VERSIONS_URL: String = "https://meta.prismlauncher.org/v1/net.minecraftforge"
+	}
+
+	lateinit var data: ForgeVersionData
+
+	override fun downloadData(session: CurrentSession) {
+		val response = httpRequestJson(URI.create(FORGE_VERSIONS_URL).toURL(), JsonObject::class.java)
+		var data: ForgeVersionData? = null
+
+		if (response.has("versions"))
+			for (version in response["versions"].asJsonArray.map { GSON.fromJson(it.toString(), ForgeVersion::class.java) }) {
+				if (!version.requires.isEmpty() && MC_VERSION!!.id == version.requires[0].equals) {
+					val forgeId = version.version
+
+					data = httpRequestJson(URI.create("$FORGE_VERSIONS_URL/$forgeId.json").toURL(), ForgeVersionData::class.java)
+					break
+				}
+			}
+
+		if (data == null)
+			throw IllegalArgumentException("This Minecraft version is not supported by Forge!")
+
+		this.data = data
+	}
+
+	override fun getAllLibraries(): List<JarLibrary> = mutableListOf<JarLibrary>().apply {
+		if (!::data.isInitialized)
+			throw IllegalStateException("Data is not initialized!")
+
+		fun ForgeVersionData.Library.toJarLibrary() = JarLibrary.fromMavenFormat(name, downloads?.artifact?.path).also { it.url = getDownloadUrl(it) }
+		data.libraries.forEach { add(it.toJarLibrary()) }
+		data.mavenFiles?.forEach { add(it.toJarLibrary()) }
+	}
+
+	override fun getJVMArguments(): List<String> = mutableListOf<String>().apply {
+		var installerPath: String? = null
+
+		for (library in libraries) {
+			if (library.pkg == "net.minecraftforge" && library.name == "forge" && library.classifier == "installer")
+				installerPath = library.getFile(LIBRARIES_DIR).absolutePath
+		}
+
+		add($$"-Dforgewrapper.librariesDir=${libraries_root}")
+		add("-Dforgewrapper.installer=$installerPath")
+		add($$"-Dforgewrapper.minecraft=${client_jar}")
+	}
+
+	override fun getLaunchArguments(): List<String> = mutableListOf<String>().apply {
+		if (!::data.isInitialized)
+			throw IllegalStateException("Data is not initialized!")
+
+		if (data.minecraftArguments != null)
+			addAll(data.minecraftArguments!!.split(' '))
+
+		data.tweakers?.forEach {
+			add("--tweakClass")
+			add(it)
+		}
+	}
+
+	override fun getMainClass(): String = data.mainClass
+}

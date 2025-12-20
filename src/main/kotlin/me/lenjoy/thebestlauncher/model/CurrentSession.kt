@@ -1,37 +1,23 @@
 package me.lenjoy.thebestlauncher.model
 
-class CurrentSession {
-    val OS: String
-    val OS_VERSION: String
-    val OS_ARCH: String
-    val OS_ARCH_LEGACY: String
+import net.raphimc.minecraftauth.step.java.session.StepFullJavaSession
 
-    val LIBRARIES: MutableList<JarLibrary> = mutableListOf()
-    val JVM_ARGUMENTS: MutableList<String> = mutableListOf()
-    val LAUNCH_ARGUMENTS: MutableList<String> = mutableListOf()
+class CurrentSession(
+	val mcVersion: MinecraftVersion,
+	val mcVersionData: MinecraftVersionData,
+	val mcModLoader: ModLoader
+) {
 
-    init {
-        OS = System.getProperty("os.name").let {
-            when {
-                it.contains("Windows", ignoreCase = true) -> "windows"
-                it.contains("Mac", ignoreCase = true) -> "osx"
-                it.contains("nix") || it.contains("nux") || it.contains("aix") -> "linux"
-                else -> "unknown" // Handle other operating systems or provide a default
-            }
-        }
+    val libraries: MutableList<JarLibrary> = mutableListOf()
+    val jvmArguments: MutableList<String> = mutableListOf()
+    val launchArguments: MutableList<String> = mutableListOf()
 
-        OS_VERSION = System.getProperty("os.version")
-        OS_ARCH = getOSArchitecture()
-        OS_ARCH_LEGACY = getOSArchitecture(true)
-    }
+	var MC_PROFILE: StepFullJavaSession.FullJavaSession? = null
+	var MC_FEATURES: Features? = null
+	var MC_MAIN_CLASS: String? = null
+	var CLASSPATH: String = ""
 
-    private fun getOSArchitecture(legacy: Boolean = false): String = System.getProperty("os.arch").let {
-        when {
-            listOf("amd64", "x86_64").contains(it) -> if (legacy) "64" else "x64"
-            it == "aarch64" -> if (legacy) "64" else "arm64"
-            else -> if (legacy) "32" else "x86"
-        }
-    }
+	var PROCESS: Process? = null
 
-    fun isLibraryOnClasspath(jarLibrary: JarLibrary) = LIBRARIES.any { it.isSame(jarLibrary) }
+    fun isLibraryOnClasspath(jarLibrary: JarLibrary) = libraries.any { it.isSame(jarLibrary) }
 }

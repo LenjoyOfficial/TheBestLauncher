@@ -10,14 +10,10 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import me.lenjoy.thebestlauncher.model.CurrentSession
-import me.lenjoy.thebestlauncher.model.Features
-import me.lenjoy.thebestlauncher.model.JarLibrary
-import me.lenjoy.thebestlauncher.model.MinecraftVersion
-import me.lenjoy.thebestlauncher.model.MinecraftVersionData
-import me.lenjoy.thebestlauncher.model.fabric.FabricVersionData
-import me.lenjoy.thebestlauncher.model.forge.ForgeVersionData
-import me.lenjoy.thebestlauncher.model.forge.ForgeVersion
+import me.lenjoy.thebestlauncher.mod.fabric.FabricVersionData
+import me.lenjoy.thebestlauncher.mod.forge.ForgeVersion
+import me.lenjoy.thebestlauncher.mod.forge.ForgeVersionData
+import me.lenjoy.thebestlauncher.model.*
 import net.lenni0451.commons.httpclient.HttpClient
 import net.raphimc.minecraftauth.MinecraftAuth
 import net.raphimc.minecraftauth.step.java.session.StepFullJavaSession
@@ -27,9 +23,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
-import java.util.UUID
+import java.util.*
 import java.util.jar.JarFile
-import kotlin.collections.forEach
 
 val MC_OS: String = getOperatingSystem()
 val MC_OS_VERSION: String = System.getProperty("os.version")
@@ -53,7 +48,7 @@ fun getOSArchitecture(legacy: Boolean = false): String = System.getProperty("os.
 	}
 }
 
-var SESSION: CurrentSession = CurrentSession()
+var SESSION: CurrentSession? = null
 
 val GSON: Gson = GsonBuilder().setPrettyPrinting().create()
 val RUN_DIR = File("run")
@@ -104,7 +99,7 @@ val DEFAULT_FEATURES = Features(
 )
 
 var MC_VERSION: MinecraftVersion? = null
-var MC_MOD_LOADER: String? = null
+var MC_MOD_LOADER: ModLoader? = null
 var MC_VERSION_DATA: MinecraftVersionData? = null
 var MC_PROFILE: StepFullJavaSession.FullJavaSession? = null
 var MC_FEATURES: Features? = null
@@ -143,12 +138,14 @@ suspend fun main() {
 	MC_VERSION_DATA = httpRequestJson(MC_VERSION!!.url, MinecraftVersionData::class.java)
 
 	print("Select a mod loader (fabric, forge, Enter for none): ")
-	MC_MOD_LOADER = readln().lowercase()
+	MC_MOD_LOADER = Registry.getModLoaderByName(readln().lowercase())
 
-	if (!listOf("fabric", "forge", "").contains(MC_MOD_LOADER)) {
+	if (MC_MOD_LOADER == null) {
 		println("Not a valid mod loader!")
 		return
 	}
+
+	SESSION = CurrentSession(MC_VERSION!!, MC_VERSION_DATA!!, MC_MOD_LOADER!!)
 
 	// ----------------------------------------------------------
 	// 2. Download libraries
@@ -190,7 +187,7 @@ suspend fun main() {
 	// Setup mod loader
 	// ----------------------------------------------------------
 
-	when (MC_MOD_LOADER) {
+	when (MC_MOD_LOADER!!.identifier) {
 		"fabric" -> {
 			val response2 = httpRequestJson(URI.create("$FABRIC_LOADER_URL_BASE/${MC_VERSION!!.id}/").toURL(), JsonArray::class.java)
 			if (response2.isEmpty) {
