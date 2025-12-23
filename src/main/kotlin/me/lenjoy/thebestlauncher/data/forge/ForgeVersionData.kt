@@ -1,17 +1,7 @@
-package me.lenjoy.thebestlauncher.mod.forge
+package me.lenjoy.thebestlauncher.data.forge
 
 import com.google.gson.annotations.SerializedName
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
-import me.lenjoy.thebestlauncher.LIBRARIES_DIR
-import me.lenjoy.thebestlauncher.SESSION
-import me.lenjoy.thebestlauncher.downloadLibrary
 import me.lenjoy.thebestlauncher.model.JarLibrary
-import me.lenjoy.thebestlauncher.model.ModLoader
 
 data class ForgeVersionData(
 	@SerializedName("+tweakers")

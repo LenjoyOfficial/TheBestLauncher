@@ -1,4 +1,4 @@
-package me.lenjoy.thebestlauncher.mod.forge
+package me.lenjoy.thebestlauncher.data.forge
 
 data class ForgeVersion(
 	val requires: List<Requirement>,

@@ -1,8 +1,8 @@
-package me.lenjoy.thebestlauncher.mod.fabric
+package me.lenjoy.thebestlauncher.model.fabric
 
 import com.google.gson.JsonArray
 import me.lenjoy.thebestlauncher.GSON
-import me.lenjoy.thebestlauncher.MC_VERSION
+import me.lenjoy.thebestlauncher.data.fabric.FabricVersionData
 import me.lenjoy.thebestlauncher.httpRequestJson
 import me.lenjoy.thebestlauncher.model.CurrentSession
 import me.lenjoy.thebestlauncher.model.JarLibrary
@@ -19,7 +19,10 @@ class FabricModLoader: ModLoader("fabric") {
 	lateinit var data: FabricVersionData
 
 	override fun downloadData(session: CurrentSession) {
-		val response = httpRequestJson(URI.create("${FABRIC_LOADER_URL_BASE}/${MC_VERSION!!.id}/").toURL(), JsonArray::class.java)
+		val response = httpRequestJson(
+            URI.create("${FABRIC_LOADER_URL_BASE}/${session.instance.minecraftVersion.id}/").toURL(),
+            JsonArray::class.java
+        )
 		if (response.isEmpty)
 			throw IllegalArgumentException("This Minecraft version is not supported by Fabric!")
 
@@ -27,12 +30,14 @@ class FabricModLoader: ModLoader("fabric") {
 	}
 
 	override fun getAllLibraries(): List<JarLibrary> = mutableListOf<JarLibrary>().apply {
-		add(JarLibrary.fromMavenFormat(data.loader.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
-		add(JarLibrary.fromMavenFormat(data.intermediary.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
+		add(JarLibrary.Companion.fromMavenFormat(data.loader.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
+		add(JarLibrary.Companion.fromMavenFormat(data.intermediary.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
 
-		data.launcherMeta.libraries.client.forEach { add(JarLibrary.fromMavenFormat(it.name, url = it.url)) }
-		data.launcherMeta.libraries.common.forEach { add(JarLibrary.fromMavenFormat(it.name, url = it.url)) }
+		data.launcherMeta.libraries.client.forEach { add(JarLibrary.Companion.fromMavenFormat(it.name, url = it.url)) }
+		data.launcherMeta.libraries.common.forEach { add(JarLibrary.Companion.fromMavenFormat(it.name, url = it.url)) }
 	}
+
+	override fun shouldAddLibrary(jarLibrary: JarLibrary): Boolean = true
 
 	override fun getJVMArguments(): List<String> = emptyList()
 

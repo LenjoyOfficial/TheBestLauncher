@@ -1,9 +1,6 @@
-package me.lenjoy.thebestlauncher.mod.fabric
+package me.lenjoy.thebestlauncher.data.fabric
 
 import com.google.gson.annotations.SerializedName
-import kotlinx.coroutines.sync.Semaphore
-import me.lenjoy.thebestlauncher.model.JarLibrary
-import me.lenjoy.thebestlauncher.model.ModLoader
 
 data class FabricVersionData(
 	val loader: Loader,

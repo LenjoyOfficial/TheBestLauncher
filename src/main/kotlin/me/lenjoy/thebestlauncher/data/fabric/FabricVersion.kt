@@ -1,4 +1,4 @@
-package me.lenjoy.thebestlauncher.mod.fabric
+package me.lenjoy.thebestlauncher.data.fabric
 
 data class FabricVersion(
 	val version: String,

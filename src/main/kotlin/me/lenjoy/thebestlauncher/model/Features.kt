@@ -16,6 +16,23 @@ data class Features(
 	val isQuickPlayRealm: Boolean,
 	val quickPlayRealm: String?
 ) {
+	companion object {
+		val DEFAULT = Features(
+			isDemoUser = false,
+			hasCustomResolution = false,
+			resolutionWidth = 0,
+			resolutionHeight = 0,
+			hasQuickPlaySupport = false,
+			quickPlayPath = "",
+			isQuickPlaySingleplayer = false,
+			quickPlayWorld = "",
+			isQuickPlayMultiplayer = false,
+			quickPlayServer = "",
+			isQuickPlayRealm = false,
+			quickPlayRealm = ""
+		)
+	}
+
 	fun getFeatureList() = mapOf(
 		"is_demo_user" to isDemoUser,
 		"has_custom_resolution" to hasCustomResolution,

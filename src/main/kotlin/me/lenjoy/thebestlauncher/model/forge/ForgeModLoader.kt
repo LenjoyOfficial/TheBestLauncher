@@ -1,13 +1,15 @@
-package me.lenjoy.thebestlauncher.mod.forge
+package me.lenjoy.thebestlauncher.model.forge
 
 import com.google.gson.JsonObject
 import me.lenjoy.thebestlauncher.GSON
 import me.lenjoy.thebestlauncher.LIBRARIES_DIR
-import me.lenjoy.thebestlauncher.MC_VERSION
+import me.lenjoy.thebestlauncher.data.forge.ForgeVersion
+import me.lenjoy.thebestlauncher.data.forge.ForgeVersionData
 import me.lenjoy.thebestlauncher.httpRequestJson
 import me.lenjoy.thebestlauncher.model.CurrentSession
 import me.lenjoy.thebestlauncher.model.JarLibrary
 import me.lenjoy.thebestlauncher.model.ModLoader
+import me.lenjoy.thebestlauncher.util.isForgeInstaller
 import java.net.URI
 
 class ForgeModLoader: ModLoader("forge") {
@@ -17,6 +19,7 @@ class ForgeModLoader: ModLoader("forge") {
 	}
 
 	lateinit var data: ForgeVersionData
+	var installerPath: String? = null
 
 	override fun downloadData(session: CurrentSession) {
 		val response = httpRequestJson(URI.create(FORGE_VERSIONS_URL).toURL(), JsonObject::class.java)
@@ -24,10 +27,13 @@ class ForgeModLoader: ModLoader("forge") {
 
 		if (response.has("versions"))
 			for (version in response["versions"].asJsonArray.map { GSON.fromJson(it.toString(), ForgeVersion::class.java) }) {
-				if (!version.requires.isEmpty() && MC_VERSION!!.id == version.requires[0].equals) {
+				if (!version.requires.isEmpty() && session.instance.minecraftVersion.id == version.requires[0].equals) {
 					val forgeId = version.version
 
-					data = httpRequestJson(URI.create("$FORGE_VERSIONS_URL/$forgeId.json").toURL(), ForgeVersionData::class.java)
+					data = httpRequestJson(
+                        URI.create("$FORGE_VERSIONS_URL/$forgeId.json").toURL(),
+                        ForgeVersionData::class.java
+                    )
 					break
 				}
 			}
@@ -42,19 +48,21 @@ class ForgeModLoader: ModLoader("forge") {
 		if (!::data.isInitialized)
 			throw IllegalStateException("Data is not initialized!")
 
-		fun ForgeVersionData.Library.toJarLibrary() = JarLibrary.fromMavenFormat(name, downloads?.artifact?.path).also { it.url = getDownloadUrl(it) }
+		fun ForgeVersionData.Library.toJarLibrary() = JarLibrary.Companion.fromMavenFormat(name, downloads?.artifact?.path).also { it.url = getDownloadUrl(it) }
 		data.libraries.forEach { add(it.toJarLibrary()) }
 		data.mavenFiles?.forEach { add(it.toJarLibrary()) }
 	}
 
-	override fun getJVMArguments(): List<String> = mutableListOf<String>().apply {
-		var installerPath: String? = null
-
-		for (library in libraries) {
-			if (library.pkg == "net.minecraftforge" && library.name == "forge" && library.classifier == "installer")
-				installerPath = library.getFile(LIBRARIES_DIR).absolutePath
+	override fun shouldAddLibrary(jarLibrary: JarLibrary): Boolean {
+		if (jarLibrary.isForgeInstaller()) {
+			installerPath = jarLibrary.getFile(LIBRARIES_DIR).absolutePath
+			return false
 		}
 
+        return true
+    }
+
+	override fun getJVMArguments(): List<String> = mutableListOf<String>().apply {
 		add($$"-Dforgewrapper.librariesDir=${libraries_root}")
 		add("-Dforgewrapper.installer=$installerPath")
 		add($$"-Dforgewrapper.minecraft=${client_jar}")
