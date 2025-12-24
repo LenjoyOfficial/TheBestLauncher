@@ -3,6 +3,7 @@ package me.lenjoy.thebestlauncher.model.fabric
 import com.google.gson.JsonArray
 import me.lenjoy.thebestlauncher.GSON
 import me.lenjoy.thebestlauncher.data.fabric.FabricVersionData
+import me.lenjoy.thebestlauncher.data.forge.ForgeVersionData
 import me.lenjoy.thebestlauncher.httpRequestJson
 import me.lenjoy.thebestlauncher.model.CurrentSession
 import me.lenjoy.thebestlauncher.model.JarLibrary
@@ -33,8 +34,8 @@ class FabricModLoader: ModLoader("fabric") {
 		add(JarLibrary.Companion.fromMavenFormat(data.loader.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
 		add(JarLibrary.Companion.fromMavenFormat(data.intermediary.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
 
-		data.launcherMeta.libraries.client.forEach { add(JarLibrary.Companion.fromMavenFormat(it.name, url = it.url)) }
-		data.launcherMeta.libraries.common.forEach { add(JarLibrary.Companion.fromMavenFormat(it.name, url = it.url)) }
+		data.launcherMeta.libraries.client.forEach { add(JarLibrary.Companion.fromMavenFormat(it.name).apply { url = "${it.url}/${toPath()}" }) }
+		data.launcherMeta.libraries.common.forEach { add(JarLibrary.Companion.fromMavenFormat(it.name).apply { url = "${it.url}/${toPath()}" }) }
 	}
 
 	override fun shouldAddLibrary(jarLibrary: JarLibrary): Boolean = true

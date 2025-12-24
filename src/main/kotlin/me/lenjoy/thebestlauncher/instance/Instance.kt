@@ -20,8 +20,8 @@ class Instance(
         VERSIONS!!.versions.first { it.id == data.minecraftVersion },
         Registry.getModLoaderByName(data.modLoader).first,
         data.features,
-        data.jvmArguments.split(' '),
-        data.launchArguments.split(' ')
+        if (data.jvmArguments.isNotEmpty()) data.jvmArguments.split(' ') else listOf(),
+        if (data.launchArguments.isNotEmpty()) data.launchArguments.split(' ') else listOf()
     )
 
     val directory = InstanceMananger.INSTANCES_DIRECTORY.resolve(name)
