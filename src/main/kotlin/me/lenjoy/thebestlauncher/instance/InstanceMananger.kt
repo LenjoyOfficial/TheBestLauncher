@@ -3,6 +3,7 @@ package me.lenjoy.thebestlauncher.instance
 import me.lenjoy.thebestlauncher.GSON
 import me.lenjoy.thebestlauncher.ROOT_DIR
 import me.lenjoy.thebestlauncher.data.MinecraftVersions
+import me.lenjoy.thebestlauncher.fetchVersions
 import me.lenjoy.thebestlauncher.model.ModLoader
 import java.io.File
 
@@ -15,6 +16,8 @@ object InstanceMananger {
     init {
         if (!INSTANCES_DIRECTORY.exists())
             INSTANCES_DIRECTORY.mkdirs()
+
+        fetchVersions()
 
         INSTANCES_DIRECTORY.listFiles().forEach {
             if (!it.isDirectory)

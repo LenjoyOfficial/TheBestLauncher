@@ -38,11 +38,7 @@ data class MinecraftVersionData(
 	data class JavaVersion(
 		val component: String,
 		val majorVersion: Int
-	) {
-		init {
-		    println("halo")
-		}
-	}
+	)
 
 	data class Library(
 		val downloads: Downloads,

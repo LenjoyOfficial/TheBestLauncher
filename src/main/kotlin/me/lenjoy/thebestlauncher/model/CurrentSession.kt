@@ -11,6 +11,7 @@ import me.lenjoy.thebestlauncher.*
 import me.lenjoy.thebestlauncher.data.MinecraftVersionData
 import me.lenjoy.thebestlauncher.instance.Instance
 import me.lenjoy.thebestlauncher.util.Arguments
+import me.lenjoy.thebestlauncher.util.Requests
 import net.lenni0451.commons.httpclient.HttpClient
 import net.raphimc.minecraftauth.MinecraftAuth
 import net.raphimc.minecraftauth.step.java.session.StepFullJavaSession
@@ -39,7 +40,7 @@ class CurrentSession(val instance: Instance) {
 
 	init {
 		println("Getting version data for ${instance.minecraftVersion.id}...")
-		mcVersionData = httpRequestJson(instance.minecraftVersion.url, MinecraftVersionData::class.java)
+		mcVersionData = Requests.httpRequestJson(instance.minecraftVersion.url, MinecraftVersionData::class.java)
 	}
 
 	// -----------------------------------------------------------------------------------
@@ -183,7 +184,7 @@ class CurrentSession(val instance: Instance) {
 	}
 
 	suspend fun downloadAssets() {
-		val assetsResponse = httpRequestJson(URI.create(mcVersionData.assetIndex.url).toURL(), JsonObject::class.java)
+		val assetsResponse = Requests.httpRequestJson(URI.create(mcVersionData.assetIndex.url).toURL(), JsonObject::class.java)
 
 		File(ASSETS_DIR, "indexes/${mcVersionData.assetIndex.id}.json").let {
 			it.parentFile.mkdirs()
