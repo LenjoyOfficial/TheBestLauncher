@@ -1,13 +1,14 @@
 package me.lenjoy.thebestlauncher.instance
 
 import me.lenjoy.thebestlauncher.GSON
+import me.lenjoy.thebestlauncher.ROOT_DIR
 import me.lenjoy.thebestlauncher.data.MinecraftVersions
 import me.lenjoy.thebestlauncher.model.ModLoader
 import java.io.File
 
 object InstanceMananger {
 
-    val INSTANCES_DIRECTORY = File("instances/")
+    val INSTANCES_DIRECTORY = File(ROOT_DIR, "instances")
 
     private val instances: MutableList<Instance> = mutableListOf()
 

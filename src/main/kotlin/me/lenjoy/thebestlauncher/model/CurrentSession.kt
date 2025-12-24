@@ -90,7 +90,7 @@ class CurrentSession(val instance: Instance) {
 						allowed = it.action == "allow"
 
 						if (allowed && library.natives == null)
-							list.add(JarLibrary.fromMavenFormat(library.name, library.downloads.artifact!!.path, native = true))
+							list.add(JarLibrary.fromMavenFormat(library.name, library.downloads.artifact!!.path, library.downloads.artifact.url, true))
 					}
 
 				} else
@@ -131,7 +131,7 @@ class CurrentSession(val instance: Instance) {
 						downloadLibrary(library)
 
 						if (instance.modLoader.shouldAddLibrary(library) && !isLibraryOnClasspath(library, librariesCopy)) {
-							println("Adding ${library.name} to classpath...")
+							println("Adding ${library.toMavenFormat()} to classpath...")
 
 							libraries.add(library)
 						}
@@ -152,7 +152,7 @@ class CurrentSession(val instance: Instance) {
 		val suffix = if (native.isEmpty()) "" else "-$native"
 
 		if (library.url != null && !libraryFile.exists()) {
-			println("Downloading ${library.name}$suffix...")
+			println("Downloading ${library.toMavenFormat()}$suffix...")
 
 			libraryFile.parentFile.mkdirs()
 			URI.create(library.url).toURL().openStream().use { libraryFile.writeBytes(it.readBytes()) }
@@ -286,12 +286,15 @@ class CurrentSession(val instance: Instance) {
 			jvmArguments[i] = replaceVariables(jvmArguments[i])
 
 		jvmArguments.addAll(processArguments(mcVersionData.arguments?.jvm ?: Arguments.LEGACY_JVM_ARGUMENTS))
+		jvmArguments.addAll(processArguments(instance.jvmArguments))
 
 		if (launchArguments.isEmpty())
 			launchArguments.addAll(processArguments(mcVersionData.arguments?.game ?: mcVersionData.minecraftArguments!!.split(' ')))
 		else
 			for (i in 0 until launchArguments.size)
 				launchArguments[i] = replaceVariables(launchArguments[i])
+
+		launchArguments.addAll(processArguments(instance.launchArguments))
 	}
 
 	suspend fun runInstance() {
@@ -323,10 +326,6 @@ class CurrentSession(val instance: Instance) {
 				// java 21
 				/*"-XX:+UseZGC",
                 "-XX:+ZGenerational",*/
-
-				// java 25
-				"-XX:+UseZGC",
-                "-XX:+UseCompactObjectHeaders"
 			))
 			it.addAll(jvmArguments)
 			//it.add(replaceArguments(logArgument)) // output will look weird

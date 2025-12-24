@@ -27,11 +27,12 @@ var SESSION: CurrentSession? = null
 val VERSIONS_URL: URL = URI.create("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").toURL()
 val ASSETS_URL_BASE: URL = URI.create("https://resources.download.minecraft.net/").toURL()
 
-suspend fun main() {
+suspend fun main(args: Array<String>) {
 	//Application.launch(App::class.java)
 
 	println("Running ${OS.os} ${OS.osVersion} ${OS.osArch} (${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")})")
-	println("Getting Minecraft version list...")
+	println("Launch arguments: ${args.joinToString(" ")}")
+	println("\nGetting Minecraft version list...")
 
 	VERSIONS = httpRequestJson(VERSIONS_URL, MinecraftVersions::class.java)
 	if (VERSIONS == null) {
@@ -39,14 +40,14 @@ suspend fun main() {
 		return
 	}
 
-	println("Found ${VERSIONS!!.versions.size} versions!")
+	println("Found ${VERSIONS!!.versions.size} version(s)!")
 
 	val instances = InstanceMananger.getInstances()
 	var input: String
 	var instance: Instance?
 
 	if (instances.isEmpty()) {
-		println("No instances found, let's create your first!")
+		println("\nNo instances found, let's create your first!")
 		createNewInstance().also {
 			if (it == null) {
 				println("Failed to create instance, exiting...")
@@ -56,11 +57,11 @@ suspend fun main() {
 		}
 
 	} else {
-		println("Found ${instances.size} instances!")
-		println("Enter the name of an instance, or 'new' to create a new one: ")
+		println("\nFound ${instances.size} instance(s)!")
+		print("Enter the name of an instance, or 'new' to create a new one: ")
 		input = readln()
 
-		if (input.lowercase() == "new")
+		if (input.lowercase() == "new") {
 			createNewInstance().also {
 				if (it == null) {
 					println("Failed to create instance, exiting...")
@@ -69,7 +70,7 @@ suspend fun main() {
 					instance = it
 			}
 
-		else {
+		} else {
 			InstanceMananger.getInstanceByName(input).also {
 				if (it == null) {
 					println("Enter a valid name! Exiting...")
@@ -127,11 +128,12 @@ suspend fun main() {
 	// Launch the game
 	// ----------------------------------------------------------
 
-	println("Launching Minecraft...\n\n")
+	println("Launching Minecraft...")
 	SESSION!!.runInstance()
 }
 
 fun createNewInstance(): Instance? {
+	print("Enter a name: ")
 	var input: String = readln()
 	val name = input
 
