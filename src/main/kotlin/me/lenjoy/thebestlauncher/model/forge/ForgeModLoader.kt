@@ -5,10 +5,10 @@ import me.lenjoy.thebestlauncher.GSON
 import me.lenjoy.thebestlauncher.LIBRARIES_DIR
 import me.lenjoy.thebestlauncher.data.forge.ForgeVersion
 import me.lenjoy.thebestlauncher.data.forge.ForgeVersionData
-import me.lenjoy.thebestlauncher.httpRequestJson
 import me.lenjoy.thebestlauncher.model.CurrentSession
 import me.lenjoy.thebestlauncher.model.JarLibrary
 import me.lenjoy.thebestlauncher.model.ModLoader
+import me.lenjoy.thebestlauncher.util.Requests.httpRequestJson
 import me.lenjoy.thebestlauncher.util.isForgeInstaller
 import java.net.URI
 

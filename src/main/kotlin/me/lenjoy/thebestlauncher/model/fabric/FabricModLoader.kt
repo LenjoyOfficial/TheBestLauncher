@@ -3,11 +3,10 @@ package me.lenjoy.thebestlauncher.model.fabric
 import com.google.gson.JsonArray
 import me.lenjoy.thebestlauncher.GSON
 import me.lenjoy.thebestlauncher.data.fabric.FabricVersionData
-import me.lenjoy.thebestlauncher.data.forge.ForgeVersionData
-import me.lenjoy.thebestlauncher.httpRequestJson
 import me.lenjoy.thebestlauncher.model.CurrentSession
 import me.lenjoy.thebestlauncher.model.JarLibrary
 import me.lenjoy.thebestlauncher.model.ModLoader
+import me.lenjoy.thebestlauncher.util.Requests.httpRequestJson
 import java.net.URI
 
 class FabricModLoader: ModLoader("fabric") {
