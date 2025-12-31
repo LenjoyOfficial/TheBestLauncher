@@ -3,18 +3,19 @@ package me.lenjoy.thebestlauncher.action
 import me.lenjoy.thebestlauncher.Registry
 import me.lenjoy.thebestlauncher.SESSION
 import me.lenjoy.thebestlauncher.VERSIONS
-import me.lenjoy.thebestlauncher.fetchVersions
+import me.lenjoy.thebestlauncher.data.MinecraftVersionData
 import me.lenjoy.thebestlauncher.instance.Instance
 import me.lenjoy.thebestlauncher.instance.InstanceMananger
 import me.lenjoy.thebestlauncher.model.CurrentSession
+import me.lenjoy.thebestlauncher.util.JavaRuntimeManager
+import me.lenjoy.thebestlauncher.util.Requests
 
 class RunInstanceAction: Action("run") {
 
     override suspend fun run(arguments: List<String>) {
-
         val instances = InstanceMananger.getInstances()
         var instance: Instance?
-        var input: String
+        var argument: String
 
         if (instances.isEmpty()) {
             println("\nNo instances found, let's create your first!")
@@ -28,10 +29,9 @@ class RunInstanceAction: Action("run") {
 
         } else {
             println("\nFound ${instances.size} instance(s)!")
-            print("Enter the name of an instance, or 'new' to create a new one: ")
-            input = readln()
+            argument = arguments[0]
 
-            if (input.lowercase() == "new") {
+            if (argument.lowercase() == "new") {
                 createNewInstance().also {
                     if (it == null) {
                         println("Failed to create instance, exiting...")
@@ -42,9 +42,9 @@ class RunInstanceAction: Action("run") {
                 }
 
             } else {
-                InstanceMananger.getInstanceByName(input).also {
+                InstanceMananger.getInstanceByName(argument).also {
                     if (it == null) {
-                        println("Enter a valid name! Exiting...")
+                        println("Enter the name of an instance, or 'new' to create a new one! Exiting...")
                         return
 
                     } else
@@ -109,7 +109,7 @@ class RunInstanceAction: Action("run") {
         var input: String = readln()
         val name = input
 
-        fetchVersions()
+        Requests.fetchVersions()
 
         print("Select a version: ")
         input = readln()
@@ -117,6 +117,16 @@ class RunInstanceAction: Action("run") {
 
         if (mcVersion == null) {
             println("Not a valid version!")
+            return null
+        }
+
+        println("Fetching version data...")
+        val versionData = Requests.httpRequestJson(mcVersion.url, MinecraftVersionData::class.java)
+
+        println("Finding a compatible runtime...")
+        val runtime = JavaRuntimeManager.getBestRuntimeForVersion(versionData)
+        if (runtime == null) {
+            println("There is no compatible runtime added to the launcher!")
             return null
         }
 
@@ -131,6 +141,6 @@ class RunInstanceAction: Action("run") {
             return null
         }
 
-        return InstanceMananger.createNewInstance(name, mcVersion, mcModLoader)
+        return InstanceMananger.createNewInstance(name, mcVersion, runtime, mcModLoader)
     }
 }

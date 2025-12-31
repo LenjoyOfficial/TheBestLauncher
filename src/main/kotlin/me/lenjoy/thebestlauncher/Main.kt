@@ -6,7 +6,7 @@ import me.lenjoy.thebestlauncher.action.ActionManager
 import me.lenjoy.thebestlauncher.data.MinecraftVersions
 import me.lenjoy.thebestlauncher.model.CurrentSession
 import me.lenjoy.thebestlauncher.model.OS
-import me.lenjoy.thebestlauncher.util.Requests
+import me.lenjoy.thebestlauncher.util.JavaRuntimeManager
 import java.io.File
 import java.net.URI
 import java.net.URL
@@ -21,7 +21,8 @@ val LIBRARIES_DIR = File(ROOT_DIR, "libraries")
 val VERSIONS_DIR = File(ROOT_DIR, "versions")
 
 val VERSIONS_URL: URL = URI.create("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json").toURL()
-val ASSETS_URL_BASE: URL = URI.create("https://resources.download.minecraft.net/").toURL()
+const val ASSETS_URL_BASE = "https://resources.download.minecraft.net/"
+const val PRISMLAUNCHER_META_URL = "https://meta.prismlauncher.org/v1/"
 
 var VERSIONS: MinecraftVersions? = null
 var SESSION: CurrentSession? = null
@@ -32,27 +33,20 @@ suspend fun main(args: Array<String>) {
 	println("Running ${OS.os} ${OS.osVersion} ${OS.osArch} (${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")})")
 	println("Launch arguments: ${args.joinToString(" ")}")
 
-	var input = ""
+	if (!JavaRuntimeManager.registerCurrentRuntime()) {
+		println("Couldn't determine current Java runtime, exiting...")
+		return
+	}
 
-	while (input != "exit") {
+	var run = true
+
+	while (run) {
 		print("Enter a command: ")
-		input = readln().lowercase()
+		val input = readln().lowercase()
 
-		ActionManager.runCommand(input)
+		if (input == "exit")
+			run = false
+		else
+			ActionManager.runCommand(input)
 	}
-}
-
-fun fetchVersions() {
-	if (VERSIONS != null)
-		return
-
-	println("\nGetting Minecraft version list...")
-
-	VERSIONS = Requests.httpRequestJson(VERSIONS_URL, MinecraftVersions::class.java)
-	if (VERSIONS == null) {
-		println("Couldn't get version list, exiting...")
-		return
-	}
-
-	println("Found ${VERSIONS!!.versions.size} version(s)!")
 }

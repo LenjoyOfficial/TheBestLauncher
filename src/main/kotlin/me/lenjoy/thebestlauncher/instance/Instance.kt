@@ -15,7 +15,7 @@ class Instance(
     val modLoader: ModLoader?,
     val features: Features = Features.DEFAULT,
 
-    val javaRuntime: JavaRuntime? = null,
+    val javaRuntime: JavaRuntime,
     val jvmArguments: List<String> = listOf(),
     val launchArguments: List<String> = listOf(),
 ) {
@@ -25,7 +25,7 @@ class Instance(
         Registry.getModLoaderByName(data.modLoader).first,
         data.features,
 
-        JavaRuntimeManager.getRuntimeByVersion(data.javaVersion)!!,
+        JavaRuntimeManager.getRuntimeByName(data.javaRuntime)!!,
         if (data.jvmArguments.isNotEmpty()) data.jvmArguments.split(' ') else listOf(),
         if (data.launchArguments.isNotEmpty()) data.launchArguments.split(' ') else listOf()
     )
@@ -34,14 +34,11 @@ class Instance(
     val nativesDir = File(directory, "natives")
 
     fun serialize(): InstanceData {
-        if (javaRuntime == null)
-            throw IllegalStateException("Java runtime is not set for instance $name")
-
         return InstanceData(
             minecraftVersion.id,
             modLoader?.identifier ?: "",
             features,
-            javaRuntime.version,
+            javaRuntime.name,
             jvmArguments.joinToString(" "),
             launchArguments.joinToString(" ")
         )

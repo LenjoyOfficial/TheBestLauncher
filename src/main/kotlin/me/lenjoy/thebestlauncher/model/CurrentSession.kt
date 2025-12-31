@@ -11,6 +11,7 @@ import me.lenjoy.thebestlauncher.*
 import me.lenjoy.thebestlauncher.data.MinecraftVersionData
 import me.lenjoy.thebestlauncher.instance.Instance
 import me.lenjoy.thebestlauncher.util.Arguments
+import me.lenjoy.thebestlauncher.util.ProcessManager
 import me.lenjoy.thebestlauncher.util.Requests
 import net.lenni0451.commons.httpclient.HttpClient
 import net.raphimc.minecraftauth.MinecraftAuth
@@ -299,9 +300,6 @@ class CurrentSession(val instance: Instance) {
 	}
 
 	suspend fun runInstance() {
-		println("\nJVM arguments: $jvmArguments")
-		println("\nGame arguments: $launchArguments\n")
-
 		if (mcMainClass == null)
 			mcMainClass = mcVersionData.mainClass
 
@@ -315,8 +313,8 @@ class CurrentSession(val instance: Instance) {
 		// /opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home/bin/java
 		// -- Linux:
 		// /usr/lib/jvm/java-8-openjdk/jre/bin/java
-		val executable = "/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home/bin/java"
-		val commandLine: List<String> = mutableListOf(executable).also {
+		val runtime = instance.javaRuntime!!
+		val commandLine: List<String> = mutableListOf(runtime.getExecutable().absolutePath).also {
 			it.addAll(listOf(
 				"-Xms4G",
 				"-Xmx4G",
@@ -334,15 +332,10 @@ class CurrentSession(val instance: Instance) {
 			it.addAll(launchArguments)
 		}
 
-		withContext(Dispatchers.IO) {
-			process = ProcessBuilder(commandLine).directory(instance.directory).redirectErrorStream(true).start()
-			val outputThread = Thread { process!!.inputStream.bufferedReader().forEachLine(::println) }.apply { start() }
-
-			process!!.waitFor()
-			println("Process finished with exit code: ${process!!.exitValue()}")
-
-			outputThread.join()
-			process!!.destroy()
+		process = ProcessManager.launch(commandLine, instance.directory, false, ::println)
+		if (process == null) {
+			println("Couldn't launch instance ${instance.name}, refer to the error above!")
+			return
 		}
 
 		instance.nativesDir.listFiles().forEach { it.delete() }

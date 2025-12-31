@@ -4,10 +4,11 @@ import me.lenjoy.thebestlauncher.util.JavaRuntimeManager
 import java.io.File
 
 data class JavaRuntime(
-    val version: String,
+    val name: String,
+    val majorVersion: Int,
     val path: String
 ) {
-    val directory: File = File(path)
+    fun getDirectory() = File(path)
 
-    fun getExecutable(): File = directory.resolve(JavaRuntimeManager.getExecutableName())
+    fun getExecutable(): File = getDirectory().resolve(JavaRuntimeManager.EXECUTABLE_NAME)
 }

@@ -6,6 +6,7 @@ object ActionManager {
 
     init {
         actions.add(RunInstanceAction())
+        actions.add(ManageJavaAction())
     }
 
     suspend fun runCommand(commandLine: String) {

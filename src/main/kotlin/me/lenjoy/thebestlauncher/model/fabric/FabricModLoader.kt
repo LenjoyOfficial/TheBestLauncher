@@ -3,11 +3,10 @@ package me.lenjoy.thebestlauncher.model.fabric
 import com.google.gson.JsonArray
 import me.lenjoy.thebestlauncher.GSON
 import me.lenjoy.thebestlauncher.data.fabric.FabricVersionData
-import me.lenjoy.thebestlauncher.data.forge.ForgeVersionData
-import me.lenjoy.thebestlauncher.httpRequestJson
 import me.lenjoy.thebestlauncher.model.CurrentSession
 import me.lenjoy.thebestlauncher.model.JarLibrary
 import me.lenjoy.thebestlauncher.model.ModLoader
+import me.lenjoy.thebestlauncher.util.Requests
 import java.net.URI
 
 class FabricModLoader: ModLoader("fabric") {
@@ -20,7 +19,7 @@ class FabricModLoader: ModLoader("fabric") {
 	lateinit var data: FabricVersionData
 
 	override fun downloadData(session: CurrentSession) {
-		val response = httpRequestJson(
+		val response = Requests.httpRequestJson(
             URI.create("${FABRIC_LOADER_URL_BASE}/${session.instance.minecraftVersion.id}/").toURL(),
             JsonArray::class.java
         )
@@ -31,11 +30,11 @@ class FabricModLoader: ModLoader("fabric") {
 	}
 
 	override fun getAllLibraries(): List<JarLibrary> = mutableListOf<JarLibrary>().apply {
-		add(JarLibrary.Companion.fromMavenFormat(data.loader.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
-		add(JarLibrary.Companion.fromMavenFormat(data.intermediary.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
+		add(JarLibrary.fromMavenFormat(data.loader.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
+		add(JarLibrary.fromMavenFormat(data.intermediary.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
 
-		data.launcherMeta.libraries.client.forEach { add(JarLibrary.Companion.fromMavenFormat(it.name).apply { url = "${it.url}/${toPath()}" }) }
-		data.launcherMeta.libraries.common.forEach { add(JarLibrary.Companion.fromMavenFormat(it.name).apply { url = "${it.url}/${toPath()}" }) }
+		data.launcherMeta.libraries.client.forEach { add(JarLibrary.fromMavenFormat(it.name).apply { url = "${it.url}/${toPath()}" }) }
+		data.launcherMeta.libraries.common.forEach { add(JarLibrary.fromMavenFormat(it.name).apply { url = "${it.url}/${toPath()}" }) }
 	}
 
 	override fun shouldAddLibrary(jarLibrary: JarLibrary): Boolean = true

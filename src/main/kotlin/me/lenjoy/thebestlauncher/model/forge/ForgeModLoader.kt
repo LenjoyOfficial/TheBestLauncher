@@ -5,10 +5,10 @@ import me.lenjoy.thebestlauncher.GSON
 import me.lenjoy.thebestlauncher.LIBRARIES_DIR
 import me.lenjoy.thebestlauncher.data.forge.ForgeVersion
 import me.lenjoy.thebestlauncher.data.forge.ForgeVersionData
-import me.lenjoy.thebestlauncher.httpRequestJson
 import me.lenjoy.thebestlauncher.model.CurrentSession
 import me.lenjoy.thebestlauncher.model.JarLibrary
 import me.lenjoy.thebestlauncher.model.ModLoader
+import me.lenjoy.thebestlauncher.util.Requests
 import me.lenjoy.thebestlauncher.util.isForgeInstaller
 import java.net.URI
 
@@ -22,7 +22,7 @@ class ForgeModLoader: ModLoader("forge") {
 	var installerPath: String? = null
 
 	override fun downloadData(session: CurrentSession) {
-		val response = httpRequestJson(URI.create(FORGE_VERSIONS_URL).toURL(), JsonObject::class.java)
+		val response = Requests.httpRequestJson(URI.create(FORGE_VERSIONS_URL).toURL(), JsonObject::class.java)
 		var data: ForgeVersionData? = null
 
 		if (response.has("versions"))
@@ -30,7 +30,7 @@ class ForgeModLoader: ModLoader("forge") {
 				if (!version.requires.isEmpty() && session.instance.minecraftVersion.id == version.requires[0].equals) {
 					val forgeId = version.version
 
-					data = httpRequestJson(
+					data = Requests.httpRequestJson(
                         URI.create("$FORGE_VERSIONS_URL/$forgeId.json").toURL(),
                         ForgeVersionData::class.java
                     )

@@ -7,7 +7,7 @@ data class InstanceData(
     val modLoader: String,
     val features: Features,
 
-    val javaVersion: String,
+    val javaRuntime: String,
     val jvmArguments: String,
     val launchArguments: String
 )
