@@ -15,7 +15,7 @@ object Requests {
 
         println("\nGetting Minecraft version list...")
 
-        VERSIONS = Requests.httpRequestJson(VERSIONS_URL, MinecraftVersions::class.java)
+        VERSIONS = httpRequestJson(VERSIONS_URL, MinecraftVersions::class.java)
         if (VERSIONS == null) {
             println("Couldn't get version list, exiting...")
             return
@@ -26,6 +26,13 @@ object Requests {
 
     fun <T> httpRequestJson(url: URL, clazz: Class<T>): T {
         val connection = url.openConnection() as HttpURLConnection
+        val response = connection.inputStream.use { GSON.fromJson(it.bufferedReader(), clazz) }
+
+        connection.disconnect()
+        return response
+    }
+
+    fun <T> httpRequestJson(connection: HttpURLConnection, clazz: Class<T>): T {
         val response = connection.inputStream.use { GSON.fromJson(it.bufferedReader(), clazz) }
 
         connection.disconnect()

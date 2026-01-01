@@ -1,12 +1,14 @@
 package me.lenjoy.thebestlauncher.model.fabric
 
-import com.google.gson.JsonArray
-import me.lenjoy.thebestlauncher.GSON
-import me.lenjoy.thebestlauncher.data.fabric.FabricVersionData
+import com.google.gson.JsonObject
+import me.lenjoy.thebestlauncher.PRISMLAUNCHER_META_URL
+import me.lenjoy.thebestlauncher.data.fabric.FabricIntermediaryData
+import me.lenjoy.thebestlauncher.data.fabric.FabricLoaderData
 import me.lenjoy.thebestlauncher.model.CurrentSession
 import me.lenjoy.thebestlauncher.model.JarLibrary
 import me.lenjoy.thebestlauncher.model.ModLoader
 import me.lenjoy.thebestlauncher.util.Requests
+import java.net.HttpURLConnection
 import java.net.URI
 
 class FabricModLoader: ModLoader("fabric") {
@@ -16,25 +18,26 @@ class FabricModLoader: ModLoader("fabric") {
 		private const val FABRIC_MAVEN_URL_BASE: String = "https://maven.fabricmc.net"
 	}
 
-	lateinit var data: FabricVersionData
+	lateinit var loaderData: FabricLoaderData
+	lateinit var intermediaryData: FabricIntermediaryData
 
 	override fun downloadData(session: CurrentSession) {
-		val response = Requests.httpRequestJson(
-            URI.create("${FABRIC_LOADER_URL_BASE}/${session.instance.minecraftVersion.id}/").toURL(),
-            JsonArray::class.java
-        )
-		if (response.isEmpty)
-			throw IllegalArgumentException("This Minecraft version is not supported by Fabric!")
+		with(URI.create("${PRISMLAUNCHER_META_URL}/net.fabricmc.intermediary/${session.instance.minecraftVersion.id}.json").toURL().openConnection() as HttpURLConnection) {
+			if (this.responseCode == HttpURLConnection.HTTP_NOT_FOUND)
+				throw IllegalArgumentException("This Minecraft version is not supported by Fabric!")
 
-		data = GSON.fromJson(response[0].asJsonObject, FabricVersionData::class.java)
+			intermediaryData = Requests.httpRequestJson(this, FabricIntermediaryData::class.java)
+		}
+
+		with(Requests.httpRequestJson(URI.create("${PRISMLAUNCHER_META_URL}/net.fabricmc.fabric-loader/").toURL(), JsonObject::class.java)) {
+			val latest = this["versions"].asJsonArray[0].asJsonObject["version"].asString
+			loaderData = Requests.httpRequestJson(URI.create("${PRISMLAUNCHER_META_URL}/net.fabricmc.fabric-loader/$latest.json").toURL(), FabricLoaderData::class.java)
+		}
 	}
 
 	override fun getAllLibraries(): List<JarLibrary> = mutableListOf<JarLibrary>().apply {
-		add(JarLibrary.fromMavenFormat(data.loader.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
-		add(JarLibrary.fromMavenFormat(data.intermediary.maven).apply { url = "$FABRIC_MAVEN_URL_BASE/${toPath()}" })
-
-		data.launcherMeta.libraries.client.forEach { add(JarLibrary.fromMavenFormat(it.name).apply { url = "${it.url}/${toPath()}" }) }
-		data.launcherMeta.libraries.common.forEach { add(JarLibrary.fromMavenFormat(it.name).apply { url = "${it.url}/${toPath()}" }) }
+		loaderData.libraries.forEach { add(JarLibrary.fromMavenFormat(it.name).apply { url = "${it.url}/${toPath()}" }) }
+		intermediaryData.libraries.forEach { add(JarLibrary.fromMavenFormat(it.name).apply { url = "${it.url}/${toPath()}" }) }
 	}
 
 	override fun shouldAddLibrary(jarLibrary: JarLibrary): Boolean = true
@@ -43,5 +46,5 @@ class FabricModLoader: ModLoader("fabric") {
 
 	override fun getLaunchArguments(): List<String> = emptyList()
 
-	override fun getMainClass(): String = data.launcherMeta.mainClass.client
+	override fun getMainClass(): String = loaderData.mainClass
 }
