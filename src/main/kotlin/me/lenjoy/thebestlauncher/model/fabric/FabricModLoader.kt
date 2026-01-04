@@ -29,10 +29,10 @@ class FabricModLoader: ModLoader("fabric") {
 			intermediaryData = Requests.httpRequestJson(this, FabricIntermediaryData::class.java)
 		}
 
-		with(Requests.httpRequestJson(URI.create("${PRISMLAUNCHER_META_URL}/net.fabricmc.fabric-loader/").toURL(), JsonObject::class.java)) {
-			val latest = this["versions"].asJsonArray[0].asJsonObject["version"].asString
-			loaderData = Requests.httpRequestJson(URI.create("${PRISMLAUNCHER_META_URL}/net.fabricmc.fabric-loader/$latest.json").toURL(), FabricLoaderData::class.java)
-		}
+		val loaderVersions = Requests.httpRequestJson(URI.create("${PRISMLAUNCHER_META_URL}/net.fabricmc.fabric-loader/").toURL(), JsonObject::class.java)
+		val latest = loaderVersions["versions"].asJsonArray[0].asJsonObject["version"].asString
+
+		loaderData = Requests.httpRequestJson(URI.create("${PRISMLAUNCHER_META_URL}/net.fabricmc.fabric-loader/$latest.json").toURL(), FabricLoaderData::class.java)
 	}
 
 	override fun getAllLibraries(): List<JarLibrary> = mutableListOf<JarLibrary>().apply {

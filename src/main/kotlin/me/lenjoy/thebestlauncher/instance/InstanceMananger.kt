@@ -2,7 +2,7 @@ package me.lenjoy.thebestlauncher.instance
 
 import me.lenjoy.thebestlauncher.GSON
 import me.lenjoy.thebestlauncher.ROOT_DIR
-import me.lenjoy.thebestlauncher.data.MinecraftVersions
+import me.lenjoy.thebestlauncher.data.MinecraftVersion
 import me.lenjoy.thebestlauncher.model.JavaRuntime
 import me.lenjoy.thebestlauncher.model.ModLoader
 import me.lenjoy.thebestlauncher.util.Requests
@@ -41,7 +41,7 @@ object InstanceMananger {
         }
     }
 
-    fun createNewInstance(name: String, version: MinecraftVersions.Version, runtime: JavaRuntime, modLoader: ModLoader?): Instance {
+    fun createNewInstance(name: String, version: MinecraftVersion.Version, runtime: JavaRuntime, modLoader: ModLoader?): Instance {
         val instanceDir = File(INSTANCES_DIRECTORY, name).apply { if (!exists()) mkdirs() }
         val instanceFile = File(instanceDir, "instance.json")
         val instance = Instance(name, version, modLoader, javaRuntime = runtime)

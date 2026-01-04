@@ -81,7 +81,7 @@ object JavaRuntimeManager {
         val output = mutableListOf<String>()
         val command = File(path, EXECUTABLE_NAME).absolutePath
 
-        ProcessManager.launch(listOf(command, "-version"), WORKING_DIRECTORY, true) { output.add(it) }
+        ProcessManager.launch(listOf(command, "-version"), WORKING_DIRECTORY, output::add)
         if (output.isEmpty())
             return null
 

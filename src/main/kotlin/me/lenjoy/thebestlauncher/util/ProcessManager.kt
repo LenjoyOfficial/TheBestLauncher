@@ -6,14 +6,13 @@ import java.io.File
 
 object ProcessManager {
 
-    suspend fun launch(commandLine: List<String>, directory: File, silent: Boolean = false, outputFunction: (String) -> Unit): Process? {
+    suspend fun launch(commandLine: List<String>, directory: File, outputFunction: (String) -> Unit): Process? {
         return withContext(Dispatchers.IO) {
             try {
                 val process = ProcessBuilder(commandLine).directory(directory).redirectErrorStream(true).start()
                 val outputThread = Thread { process.inputStream.bufferedReader().forEachLine(outputFunction) }.apply { start() }
 
                 process.waitFor()
-                if (!silent) println("Process finished with exit code: ${process.exitValue()}")
 
                 outputThread.join()
                 process.destroy()

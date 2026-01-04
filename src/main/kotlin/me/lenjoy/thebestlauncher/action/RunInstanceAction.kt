@@ -68,7 +68,7 @@ class RunInstanceAction: Action("run") {
         SESSION!!.setupMinecraftLibraries()
 
         if (instance.modLoader != null) {
-            println("\nSetting up ${instance.modLoader.identifier} mod loader...")
+            println("\nSetting up ${instance.modLoader!!.identifier} mod loader...")
             SESSION!!.setupModLoader()
         }
 
@@ -113,7 +113,7 @@ class RunInstanceAction: Action("run") {
 
         print("Select a version: ")
         input = readln()
-        val mcVersion = VERSIONS!!.versions.firstOrNull { it.id == input }
+        val mcVersion = VERSIONS.firstOrNull { it.id == input }
 
         if (mcVersion == null) {
             println("Not a valid version!")
@@ -122,6 +122,10 @@ class RunInstanceAction: Action("run") {
 
         println("Fetching version data...")
         val versionData = Requests.httpRequestJson(mcVersion.url, MinecraftVersionData::class.java)
+        if (versionData == null) {
+            println("Couldn't fetch version data!")
+            return null
+        }
 
         println("Finding a compatible runtime...")
         val runtime = JavaRuntimeManager.getBestRuntimeForVersion(versionData)

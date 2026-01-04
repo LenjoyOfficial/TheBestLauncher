@@ -3,7 +3,7 @@ package me.lenjoy.thebestlauncher
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import me.lenjoy.thebestlauncher.action.ActionManager
-import me.lenjoy.thebestlauncher.data.MinecraftVersions
+import me.lenjoy.thebestlauncher.data.MinecraftVersion
 import me.lenjoy.thebestlauncher.model.CurrentSession
 import me.lenjoy.thebestlauncher.model.OS
 import me.lenjoy.thebestlauncher.util.JavaRuntimeManager
@@ -24,7 +24,7 @@ val VERSIONS_URL: URL = URI.create("https://piston-meta.mojang.com/mc/game/versi
 const val ASSETS_URL_BASE = "https://resources.download.minecraft.net/"
 const val PRISMLAUNCHER_META_URL = "https://meta.prismlauncher.org/v1/"
 
-var VERSIONS: MinecraftVersions? = null
+val VERSIONS: List<MinecraftVersion> = mutableListOf()
 var SESSION: CurrentSession? = null
 
 suspend fun main(args: Array<String>) {

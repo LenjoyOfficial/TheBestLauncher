@@ -1,7 +1,9 @@
 plugins {
 	kotlin("jvm") version "2.3.0"
 	application
+	java
 	id("com.gradleup.shadow") version "9.3.0"
+	id("org.openjfx.javafxplugin") version "0.1.0"
 }
 
 group = "me.lenjoy.thebestlauncher"
@@ -16,13 +18,16 @@ dependencies {
 
 	implementation("com.google.code.gson:gson:2.13.2")
 	implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
-	implementation("org.slf4j:slf4j-simple:2.0.17")
 	implementation("net.raphimc:MinecraftAuth:4.1.2")
-	implementation("net.java.dev.jna:jna-platform:5.18.1")
 }
 
 kotlin {
 	jvmToolchain(25)
+}
+
+javafx {
+	version = "25"
+	modules = listOf("javafx.controls", "javafx.fxml")
 }
 
 /*javafx {
@@ -32,6 +37,12 @@ kotlin {
 
 application {
 	mainClass.set("me.lenjoy.thebestlauncher.MainKt")
+}
+
+sourceSets {
+	main {
+		resources.srcDir("src/main/resources")
+	}
 }
 
 tasks {

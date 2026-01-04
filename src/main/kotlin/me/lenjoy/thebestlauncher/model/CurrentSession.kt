@@ -19,6 +19,7 @@ import net.raphimc.minecraftauth.step.java.session.StepFullJavaSession
 import net.raphimc.minecraftauth.step.msa.StepMsaDeviceCode.MsaDeviceCode
 import net.raphimc.minecraftauth.step.msa.StepMsaDeviceCode.MsaDeviceCodeCallback
 import java.io.File
+import java.io.IOException
 import java.net.URI
 import java.util.*
 import java.util.jar.JarFile
@@ -41,7 +42,7 @@ class CurrentSession(val instance: Instance) {
 
 	init {
 		println("Getting version data for ${instance.minecraftVersion.id}...")
-		mcVersionData = Requests.httpRequestJson(instance.minecraftVersion.url, MinecraftVersionData::class.java)
+		mcVersionData = Requests.httpRequestJson(instance.minecraftVersion.url, MinecraftVersionData::class.java) ?: throw IOException("Failed to get version data!")
 	}
 
 	// -----------------------------------------------------------------------------------
@@ -122,8 +123,9 @@ class CurrentSession(val instance: Instance) {
 		if (instance.modLoader == null)
 			return
 
-		instance.modLoader.downloadData(this)
-		val modLibraries = instance.modLoader.getAllLibraries()
+		instance.modLoader!!.downloadData(this)
+
+        val modLibraries = instance.modLoader!!.getAllLibraries()
 
 		withContext(Dispatchers.IO) {
 			modLibraries.map libraries@{ library ->
@@ -132,7 +134,7 @@ class CurrentSession(val instance: Instance) {
 						val librariesCopy = libraries.toList()
 						downloadLibrary(library)
 
-						if (instance.modLoader.shouldAddLibrary(library) && !isLibraryOnClasspath(library, librariesCopy)) {
+						if (instance.modLoader!!.shouldAddLibrary(library) && !isLibraryOnClasspath(library, librariesCopy)) {
 							println("Adding ${library.toMavenFormat()} to classpath...")
 
 							libraries.add(library)
@@ -142,9 +144,9 @@ class CurrentSession(val instance: Instance) {
 			}.awaitAll()
 		}
 
-		jvmArguments.addAll(instance.modLoader.getJVMArguments())
-		launchArguments.addAll(instance.modLoader.getLaunchArguments())
-		mcMainClass = instance.modLoader.getMainClass()
+		jvmArguments.addAll(instance.modLoader!!.getJVMArguments())
+		launchArguments.addAll(instance.modLoader!!.getLaunchArguments())
+		mcMainClass = instance.modLoader!!.getMainClass()
 	}
 
 	fun isLibraryOnClasspath(jarLibrary: JarLibrary, list: List<JarLibrary>) = list.any { it.isSame(jarLibrary) }
@@ -185,9 +187,10 @@ class CurrentSession(val instance: Instance) {
 	}
 
 	suspend fun downloadAssets() {
-		val assetsResponse = Requests.httpRequestJson(URI.create(mcVersionData.assetIndex.url).toURL(), JsonObject::class.java)
+        val assetsResponse = Requests.httpRequestJson(URI.create(mcVersionData.assetIndex.url).toURL(), JsonObject::class.java)
+                ?: throw IOException("Failed to download assets index!")
 
-		File(ASSETS_DIR, "indexes/${mcVersionData.assetIndex.id}.json").let {
+        File(ASSETS_DIR, "indexes/${mcVersionData.assetIndex.id}.json").let {
 			it.parentFile.mkdirs()
 			it.writeText(GSON.toJson(assetsResponse))
 		}
@@ -313,7 +316,7 @@ class CurrentSession(val instance: Instance) {
 		// /opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home/bin/java
 		// -- Linux:
 		// /usr/lib/jvm/java-8-openjdk/jre/bin/java
-		val runtime = instance.javaRuntime!!
+		val runtime = instance.javaRuntime
 		val commandLine: List<String> = mutableListOf(runtime.getExecutable().absolutePath).also {
 			it.addAll(listOf(
 				"-Xms4G",
@@ -332,12 +335,13 @@ class CurrentSession(val instance: Instance) {
 			it.addAll(launchArguments)
 		}
 
-		process = ProcessManager.launch(commandLine, instance.directory, false, ::println)
+		process = ProcessManager.launch(commandLine, instance.directory, ::println)
 		if (process == null) {
 			println("Couldn't launch instance ${instance.name}, refer to the error above!")
 			return
 		}
 
+		println("Process finished with exit code: ${process!!.exitValue()}")
 		instance.nativesDir.listFiles().forEach { it.delete() }
 	}
 

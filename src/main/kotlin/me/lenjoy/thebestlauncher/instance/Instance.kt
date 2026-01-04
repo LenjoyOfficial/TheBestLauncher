@@ -2,7 +2,7 @@ package me.lenjoy.thebestlauncher.instance
 
 import me.lenjoy.thebestlauncher.Registry
 import me.lenjoy.thebestlauncher.VERSIONS
-import me.lenjoy.thebestlauncher.data.MinecraftVersions
+import me.lenjoy.thebestlauncher.data.MinecraftVersion
 import me.lenjoy.thebestlauncher.model.Features
 import me.lenjoy.thebestlauncher.model.JavaRuntime
 import me.lenjoy.thebestlauncher.model.ModLoader
@@ -11,17 +11,17 @@ import java.io.File
 
 class Instance(
     val name: String,
-    val minecraftVersion: MinecraftVersions.Version,
-    val modLoader: ModLoader?,
-    val features: Features = Features.DEFAULT,
+    var minecraftVersion: MinecraftVersion,
+    var modLoader: ModLoader?,
+    var features: Features = Features.DEFAULT,
 
-    val javaRuntime: JavaRuntime,
-    val jvmArguments: List<String> = listOf(),
-    val launchArguments: List<String> = listOf(),
+    var javaRuntime: JavaRuntime,
+    var jvmArguments: List<String> = listOf(),
+    var launchArguments: List<String> = listOf(),
 ) {
     constructor(name: String, data: InstanceData) : this(
         name,
-        VERSIONS!!.versions.first { it.id == data.minecraftVersion },
+        VERSIONS.first { it.id == data.minecraftVersion },
         Registry.getModLoaderByName(data.modLoader).first,
         data.features,
 
