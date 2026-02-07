@@ -30,9 +30,11 @@ class FabricModLoader: ModLoader("fabric") {
 		}
 
 		val loaderVersions = Requests.httpRequestJson(URI.create("${PRISMLAUNCHER_META_URL}/net.fabricmc.fabric-loader/").toURL(), JsonObject::class.java)
+			?: throw IllegalStateException("No Fabric Loader versions found!")
 		val latest = loaderVersions["versions"].asJsonArray[0].asJsonObject["version"].asString
 
 		loaderData = Requests.httpRequestJson(URI.create("${PRISMLAUNCHER_META_URL}/net.fabricmc.fabric-loader/$latest.json").toURL(), FabricLoaderData::class.java)
+			?: throw IllegalStateException("Failed to fetch Fabric Loader data!")
 	}
 
 	override fun getAllLibraries(): List<JarLibrary> = mutableListOf<JarLibrary>().apply {

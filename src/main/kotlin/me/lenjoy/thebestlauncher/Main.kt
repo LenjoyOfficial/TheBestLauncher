@@ -24,7 +24,7 @@ val VERSIONS_URL: URL = URI.create("https://piston-meta.mojang.com/mc/game/versi
 const val ASSETS_URL_BASE = "https://resources.download.minecraft.net/"
 const val PRISMLAUNCHER_META_URL = "https://meta.prismlauncher.org/v1/"
 
-val VERSIONS: List<MinecraftVersion> = mutableListOf()
+val VERSIONS: MutableList<MinecraftVersion> = mutableListOf()
 var SESSION: CurrentSession? = null
 
 suspend fun main(args: Array<String>) {

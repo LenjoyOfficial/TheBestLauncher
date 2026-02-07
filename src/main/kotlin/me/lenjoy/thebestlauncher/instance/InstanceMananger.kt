@@ -41,7 +41,7 @@ object InstanceMananger {
         }
     }
 
-    fun createNewInstance(name: String, version: MinecraftVersion.Version, runtime: JavaRuntime, modLoader: ModLoader?): Instance {
+    fun createNewInstance(name: String, version: MinecraftVersion, runtime: JavaRuntime, modLoader: ModLoader?): Instance {
         val instanceDir = File(INSTANCES_DIRECTORY, name).apply { if (!exists()) mkdirs() }
         val instanceFile = File(instanceDir, "instance.json")
         val instance = Instance(name, version, modLoader, javaRuntime = runtime)

@@ -15,13 +15,12 @@ object Requests {
             return
 
         println("\nGetting Minecraft version list...")
-        val versions = httpRequestJson(VERSIONS_URL, JsonObject::class.java)
-        if (versions == null) {
+        val versions = httpRequestJson(VERSIONS_URL, JsonObject::class.java) ?: run {
             println("Couldn't get version list, exiting...")
             return
         }
 
-        VERSIONS = versions["versions"].asJsonArray.map { GSON.fromJson(it, MinecraftVersion::class.java) }
+        VERSIONS.addAll(versions["versions"].asJsonArray.map { GSON.fromJson(it, MinecraftVersion::class.java) })
         println("Found ${VERSIONS.size} version(s)!")
     }
 

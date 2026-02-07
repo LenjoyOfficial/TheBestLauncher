@@ -23,6 +23,7 @@ class ForgeModLoader: ModLoader("forge") {
 
 	override fun downloadData(session: CurrentSession) {
 		val response = Requests.httpRequestJson(URI.create(FORGE_VERSIONS_URL).toURL(), JsonObject::class.java)
+			?: throw IllegalStateException("Failed to fetch Forge versions!")
 		var data: ForgeVersionData? = null
 
 		if (response.has("versions"))
